@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FrameFX · Finger-Frame Filter Studio</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Hidden source video element -->
+      <video id="webcam" playsinline muted autoplay></video>
+
+      <!-- Fullscreen WebGL2 stage + optional debug landmark overlay -->
+      <canvas id="gl-canvas"></canvas>
+      <canvas id="debug-canvas"></canvas>
+      <div id="shutter-flash" class="shutter-flash"></div>
+
+      <!-- Top-Left Brand + Quick Action Bar -->
+      <header class="top-left-bar glass">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-name">FrameFX</span>
+        </div>
+        <div class="bar-divider"></div>
+        <button id="record-btn" class="icon-btn" type="button" title="Record WebM Demo (R)">
+          <span class="rec-dot"></span>
+          <span id="record-label">Rec</span>
+        </button>
+        <button id="capture-btn" class="icon-btn" type="button" title="Capture Framed Region (C)">
+          <span>Snap Photo</span>
+        </button>
+        <button id="settings-open-btn" class="icon-btn" type="button" title="Settings">
+          <span>Settings</span>
+        </button>
+      </header>
+
+      <!-- Top-Right Required HUD -->
+      <aside class="hud-card glass" aria-live="polite">
+        <div class="hud-row">
+          <span id="hud-style-name" class="hud-style-name">Style: Pencil Sketch</span>
+          <span id="hud-style-pack" class="hud-pack-badge">art</span>
+        </div>
+        <p id="hud-hint" class="hud-hint">Snap to cycle · fist to turn off</p>
+        <div class="hud-controls">
+          <button id="prev-style-btn" class="chip-btn" type="button" title="Previous Style">←</button>
+          <button id="next-style-btn" class="chip-btn" type="button" title="Next Style (Snap)">Next Style →</button>
+          <span id="hud-fps" class="hud-fps">30 FPS</span>
+        </div>
+        <div class="fist-meter-track" aria-hidden="true">
+          <div id="fist-meter" class="fist-meter-fill"></div>
+        </div>
+      </aside>
+
+      <!-- Center-Top Edge-Case Status Pill -->
+      <div id="status-pill" class="status-pill glass is-hidden">
+        <span class="status-indicator"></span>
+        <span id="status-text">Show both hands in an L-shape frame</span>
+      </div>
+
+      <!-- Toast Feedback -->
+      <div id="toast" class="toast glass" role="status"></div>
+
+      <!-- Bottom Capture Gallery Strip -->
+      <section id="gallery-strip" class="gallery-strip glass is-empty" aria-label="Captured Frames">
+        <div class="gallery-header">
+          <div class="gallery-title">
+            <span>Captures</span>
+            <span id="gallery-count" class="gallery-count">0</span>
+          </div>
+          <span class="gallery-sub">Pinch both index fingers together to capture framed region</span>
+          <button id="gallery-clear-btn" class="chip-btn" type="button">Clear</button>
+        </div>
+        <div id="gallery-list" class="gallery-list"></div>
+      </section>
+
+      <!-- Lightbox Modal for Captured PNG -->
+      <div id="gallery-lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+        <div class="lightbox-card glass">
+          <div class="lightbox-head">
+            <span id="lightbox-meta">Capture</span>
+            <div class="lightbox-actions">
+              <button id="lightbox-dl-btn" class="chip-btn" type="button">Download PNG</button>
+              <button class="chip-btn" type="button" data-close-lightbox>Close</button>
+            </div>
+          </div>
+          <img id="lightbox-img" alt="Captured framed region" />
+        </div>
+      </div>
+
+      <!-- Settings Drawer -->
+      <div id="settings-backdrop" class="drawer-backdrop"></div>
+      <aside id="settings-drawer" class="settings-drawer glass" aria-label="Settings">
+        <div class="drawer-header">
+          <h2>Studio Settings</h2>
+          <button id="settings-close-btn" class="chip-btn" type="button">✕</button>
+        </div>
+        <div class="drawer-body">
+          <label class="setting-item">
+            <span>Style Pack</span>
+            <select id="setting-pack"></select>
+          </label>
+          <label class="setting-item">
+            <span>Camera</span>
+            <select id="setting-camera"></select>
+          </label>
+          <label class="setting-toggle">
+            <span>Mirror Selfie Feed</span>
+            <input id="setting-mirror" type="checkbox" checked />
+          </label>
+          <label class="setting-item">
+            <div class="setting-row">
+              <span>Landmark Smoothing</span>
+              <span id="setting-smoothing-val">60%</span>
+            </div>
+            <input id="setting-smoothing" type="range" min="0" max="1" step="0.05" value="0.6" />
+          </label>
+          <label class="setting-toggle">
+            <span>Sound Feedback</span>
+            <input id="setting-sound" type="checkbox" checked />
+          </label>
+          <label class="setting-toggle">
+            <span>Debug Hand Landmarks</span>
+            <input id="setting-debug" type="checkbox" />
+          </label>
+          <div class="drawer-note">
+            <strong>Gestures</strong>
+            <ul>
+              <li><b>Two L-hands:</b> Create finger-frame viewport</li>
+              <li><b>Snap / Thumb-Middle pinch:</b> Cycle styles</li>
+              <li><b>Hold Fist (0.4s):</b> Turn effects off</li>
+              <li><b>Pinch Both Index Tips:</b> Capture PNG to gallery</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Onboarding Screen -->
+      <div id="onboarding" class="onboarding">
+        <div class="onboarding-card glass">
+          <div class="onboarding-badge">REAL-TIME WEBGL2 · HAND TRACKING</div>
+          <h1>FrameFX</h1>
+          <p class="onboarding-sub">
+            Shape a viewfinder with both hands. Effects render strictly inside your finger frame.
+          </p>
+
+          <!-- Animated Finger-Frame Hint SVG -->
+          <div class="gesture-stage" aria-hidden="true">
+            <svg viewBox="0 0 320 150" class="gesture-svg">
+              <defs>
+                <linearGradient id="fxGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#f472b6" />
+                </linearGradient>
+              </defs>
+              <rect x="78" y="28" width="164" height="94" rx="6" class="svg-quad" fill="url(#fxGrad)" fill-opacity="0.16" stroke="url(#fxGrad)" stroke-width="2.5" stroke-dasharray="6 4" />
+              <!-- Left L-hand -->
+              <g class="svg-hand-left">
+                <path d="M78 122 L78 36 M78 122 L150 122" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" fill="none" />
+                <circle cx="78" cy="36" r="5" fill="#facc15" />
+                <circle cx="150" cy="122" r="5" fill="#facc15" />
+              </g>
+              <!-- Right L-hand -->
+              <g class="svg-hand-right">
+                <path d="M242 28 L242 114 M242 28 L170 28" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" fill="none" />
+                <circle cx="242" cy="114" r="5" fill="#facc15" />
+                <circle cx="170" cy="28" r="5" fill="#facc15" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="gesture-grid">
+            <div class="gesture-chip"><b>L + L Frame</b><span>Activate viewport</span></div>
+            <div class="gesture-chip"><b>Snap</b><span>Cycle style</span></div>
+            <div class="gesture-chip"><b>Closed Fist</b><span>Turn effects off</span></div>
+            <div class="gesture-chip"><b>Index Pinch</b><span>Capture to gallery</span></div>
+          </div>
+
+          <div id="onboarding-error" class="onboarding-error hidden"></div>
+          <div id="onboarding-loading" class="onboarding-loading hidden"></div>
+
+          <div class="onboarding-actions">
+            <button id="start-camera-btn" class="primary-btn" type="button">
+              Enable Camera &amp; Mic
+            </button>
+            <button id="start-demo-btn" class="secondary-btn" type="button">
+              Try Studio Demo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
